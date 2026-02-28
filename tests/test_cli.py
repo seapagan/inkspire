@@ -69,6 +69,67 @@ def test_cli_help_works() -> None:
     assert "Inkspire command-line interface" in result.stdout
 
 
+def test_cli_validate_reports_success(tmp_path: Path) -> None:
+    """The validate command should succeed for a scaffolded project."""
+    project_root = tmp_path / "my-book"
+    init_result = runner.invoke(
+        app,
+        [
+            "init",
+            str(project_root),
+            "--title",
+            "My Book",
+            "--author",
+            "Author Name",
+        ],
+    )
+    assert init_result.exit_code == 0
+
+    result = runner.invoke(app, ["validate", str(project_root)])
+
+    assert result.exit_code == 0
+    assert "Validation passed (2 chapters, 0 warnings)." in result.stdout
+
+
+def test_cli_validate_reports_failures(tmp_path: Path) -> None:
+    """The validate command should return a non-zero exit code on errors."""
+    project_root = tmp_path / "my-book"
+    project_root.mkdir()
+
+    result = runner.invoke(app, ["validate", str(project_root)])
+
+    assert result.exit_code == 1
+    assert "ERROR:" in result.stderr
+    assert "config file" in result.stderr.lower()
+
+
+def test_cli_validate_reports_line_numbers(tmp_path: Path) -> None:
+    """Validation output should include line numbers for heading errors."""
+    project_root = tmp_path / "my-book"
+    init_result = runner.invoke(
+        app,
+        [
+            "init",
+            str(project_root),
+            "--title",
+            "My Book",
+            "--author",
+            "Author Name",
+        ],
+    )
+    assert init_result.exit_code == 0
+    chapter_path = project_root / "manuscript" / "01-prologue.md"
+    chapter_path.write_text(
+        "Not a heading\n\n# Later Heading\n",
+        encoding="utf-8",
+    )
+
+    result = runner.invoke(app, ["validate", str(project_root)])
+
+    assert result.exit_code == 1
+    assert "manuscript/01-prologue.md]:1" in result.stderr
+
+
 def test_main_without_args_uses_tui_placeholder(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
