@@ -35,6 +35,10 @@ class RecentProjectsError(InkspireError):
     """Raised when recent-project persistence fails."""
 
 
+class ValidationError(InkspireError):
+    """Raised when validation infrastructure fails unexpectedly."""
+
+
 __all__ = [
     "AppSettingsError",
     "ConfigError",
@@ -44,4 +48,5 @@ __all__ = [
     "ProjectSafetyError",
     "RecentProjectsError",
     "ScaffoldError",
+    "ValidationError",
 ]
