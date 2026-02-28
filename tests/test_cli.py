@@ -9,11 +9,25 @@ import pytest
 from typer.testing import CliRunner
 
 from inkspire.cli import app
-from inkspire.errors import InkspireError
+from inkspire.errors import (
+    BuildError,
+    BuildValidationError,
+    InkspireError,
+    PandocNotFoundError,
+)
 from inkspire.main import main
+from inkspire.models import (
+    BuildFormat,
+    BuildResult,
+    ValidationIssue,
+    ValidationResult,
+    ValidationSeverity,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from pytest_mock import MockerFixture
 
 runner = CliRunner()
 
@@ -128,6 +142,234 @@ def test_cli_validate_reports_line_numbers(tmp_path: Path) -> None:
 
     assert result.exit_code == 1
     assert "manuscript/01-prologue.md]:1" in result.stderr
+
+
+def test_cli_build_defaults_to_epub(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    """The build command should request EPUB when no flags are provided."""
+    project_root = tmp_path / "book"
+    build_project = mocker.patch(
+        "inkspire.cli.build_project",
+        return_value=BuildResult(
+            success=True,
+            project_root=project_root,
+            validation_result=ValidationResult(
+                project_root=project_root,
+                manuscript_root=project_root / "manuscript",
+            ),
+            requested_formats=(BuildFormat.EPUB,),
+            completed_formats=(BuildFormat.EPUB,),
+            output_files=(project_root / "dist" / "my-book.epub",),
+        ),
+    )
+
+    result = runner.invoke(app, ["build", str(project_root)])
+
+    assert result.exit_code == 0
+    assert "Built" in result.stdout
+    request = build_project.call_args.args[0]
+    assert request.output_formats == (BuildFormat.EPUB,)
+
+
+def test_cli_build_explicit_epub_requests_epub_only(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    """The explicit --epub flag should request EPUB output."""
+    project_root = tmp_path / "book"
+    build_project = mocker.patch(
+        "inkspire.cli.build_project",
+        return_value=BuildResult(
+            success=True,
+            project_root=project_root,
+            validation_result=ValidationResult(
+                project_root=project_root,
+                manuscript_root=project_root / "manuscript",
+            ),
+            requested_formats=(BuildFormat.EPUB,),
+            completed_formats=(BuildFormat.EPUB,),
+            output_files=(project_root / "dist" / "my-book.epub",),
+        ),
+    )
+
+    result = runner.invoke(app, ["build", str(project_root), "--epub"])
+
+    assert result.exit_code == 0
+    request = build_project.call_args.args[0]
+    assert request.output_formats == (BuildFormat.EPUB,)
+
+
+def test_cli_build_reports_warnings(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    """Successful builds should surface non-fatal warnings."""
+    project_root = tmp_path / "book"
+    mocker.patch(
+        "inkspire.cli.build_project",
+        return_value=BuildResult(
+            success=True,
+            project_root=project_root,
+            validation_result=ValidationResult(
+                project_root=project_root,
+                manuscript_root=project_root / "manuscript",
+            ),
+            requested_formats=(BuildFormat.EPUB,),
+            completed_formats=(BuildFormat.EPUB,),
+            output_files=(project_root / "dist" / "my-book.epub",),
+            warnings=("epubcheck reported problems: warning text",),
+        ),
+    )
+
+    result = runner.invoke(app, ["build", str(project_root)])
+
+    assert result.exit_code == 0
+    assert "WARNING: epubcheck reported problems: warning text" in result.stdout
+
+
+def test_cli_build_reports_pandoc_failures(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    """Build failures should include the captured subprocess output."""
+    project_root = tmp_path / "book"
+    validation_result = ValidationResult(
+        project_root=project_root,
+        manuscript_root=project_root / "manuscript",
+    )
+    mocker.patch(
+        "inkspire.cli.build_project",
+        side_effect=BuildError(
+            "Failed to build EPUB.",
+            stderr="latex missing",
+            validation_result=validation_result,
+        ),
+    )
+
+    result = runner.invoke(app, ["build", str(project_root), "--pdf"])
+
+    assert result.exit_code == 1
+    assert "Error: Failed to build EPUB." in result.stderr
+    assert "latex missing" in result.stderr
+
+
+def test_cli_build_reports_stdout_and_stderr_on_failure(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    """Build failures should print stdout and stderr sections when present."""
+    project_root = tmp_path / "book"
+    validation_result = ValidationResult(
+        project_root=project_root,
+        manuscript_root=project_root / "manuscript",
+    )
+    mocker.patch(
+        "inkspire.cli.build_project",
+        side_effect=BuildError(
+            "Failed to build EPUB.",
+            stdout="pandoc stdout",
+            stderr="pandoc stderr",
+            validation_result=validation_result,
+        ),
+    )
+
+    result = runner.invoke(app, ["build", str(project_root)])
+
+    assert result.exit_code == 1
+    assert "STDOUT:" in result.stderr
+    assert "pandoc stdout" in result.stderr
+    assert "STDERR:" in result.stderr
+    assert "pandoc stderr" in result.stderr
+
+
+def test_cli_build_all_requests_both_formats(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    """The --all flag should request both EPUB and PDF."""
+    project_root = tmp_path / "book"
+    build_project = mocker.patch(
+        "inkspire.cli.build_project",
+        return_value=BuildResult(
+            success=True,
+            project_root=project_root,
+            validation_result=ValidationResult(
+                project_root=project_root,
+                manuscript_root=project_root / "manuscript",
+            ),
+            requested_formats=(BuildFormat.EPUB, BuildFormat.PDF),
+            completed_formats=(BuildFormat.EPUB, BuildFormat.PDF),
+            output_files=(
+                project_root / "dist" / "my-book.epub",
+                project_root / "dist" / "my-book.pdf",
+            ),
+        ),
+    )
+
+    result = runner.invoke(app, ["build", str(project_root), "--all"])
+
+    assert result.exit_code == 0
+    request = build_project.call_args.args[0]
+    assert request.output_formats == (BuildFormat.EPUB, BuildFormat.PDF)
+
+
+def test_cli_build_reports_validation_failures(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    """Validation-blocked builds should surface validation issues first."""
+    project_root = tmp_path / "book"
+    validation_result = ValidationResult(
+        project_root=project_root,
+        manuscript_root=project_root / "manuscript",
+        issues=[
+            ValidationIssue(
+                severity=ValidationSeverity.ERROR,
+                code="missing-config",
+                message="Config file is missing.",
+                path=project_root / "inkspire.toml",
+            )
+        ],
+    )
+    mocker.patch(
+        "inkspire.cli.build_project",
+        side_effect=BuildValidationError(
+            "Build blocked by validation errors.",
+            validation_result=validation_result,
+        ),
+    )
+
+    result = runner.invoke(app, ["build", str(project_root)])
+
+    assert result.exit_code == 1
+    assert "ERROR: Config file is missing." in result.stderr
+    assert "Build blocked by validation errors." in result.stderr
+
+
+def test_cli_build_reports_missing_pandoc(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    """Missing Pandoc should be reported cleanly to CLI users."""
+    project_root = tmp_path / "book"
+    validation_result = ValidationResult(
+        project_root=project_root,
+        manuscript_root=project_root / "manuscript",
+    )
+    mocker.patch(
+        "inkspire.cli.build_project",
+        side_effect=PandocNotFoundError(
+            "pandoc not found on PATH. Install pandoc and try again.",
+            validation_result=validation_result,
+        ),
+    )
+
+    result = runner.invoke(app, ["build", str(project_root)])
+
+    assert result.exit_code == 1
+    assert "pandoc not found on PATH" in result.stderr
 
 
 def test_main_without_args_uses_tui_placeholder(
