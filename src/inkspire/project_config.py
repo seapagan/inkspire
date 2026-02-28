@@ -117,6 +117,9 @@ def _validate_build_config(build: dict[str, object]) -> None:
     if not isinstance(output_dir, str) or not output_dir.strip():
         message = "build.output_dir must be a non-empty string."
         _raise_project_config_error(message)
+    if Path(output_dir).is_absolute():
+        message = "build.output_dir must be a relative path."
+        _raise_project_config_error(message)
     if not isinstance(toc, bool):
         message = "build.toc must be a boolean."
         _raise_project_config_error(message)

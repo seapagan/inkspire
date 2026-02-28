@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .models import ValidationResult
+
 
 class InkspireError(Exception):
     """Base exception for Inkspire."""
@@ -39,10 +44,62 @@ class ValidationError(InkspireError):
     """Raised when validation infrastructure fails unexpectedly."""
 
 
+class BuildError(InkspireError):
+    """Base exception for build failures."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        stdout: str = "",
+        stderr: str = "",
+        returncode: int | None = None,
+        command: tuple[str, ...] = (),
+        validation_result: ValidationResult | None = None,
+    ) -> None:
+        """Initialize the build error."""
+        super().__init__(message)
+        self.stdout = stdout
+        self.stderr = stderr
+        self.returncode = returncode
+        self.command = command
+        self.validation_result = validation_result
+
+
+class BuildValidationError(BuildError):
+    """Raised when validation blocks a build."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        validation_result: ValidationResult,
+    ) -> None:
+        """Initialize the validation-blocked build error."""
+        super().__init__(message, validation_result=validation_result)
+
+
+class PandocNotFoundError(BuildError):
+    """Raised when Pandoc is not available on PATH."""
+
+
+class PandocExecutionError(BuildError):
+    """Raised when Pandoc exits with a non-zero status."""
+
+
+class EpubcheckExecutionError(BuildError):
+    """Raised when epubcheck exits with a non-zero status."""
+
+
 __all__ = [
     "AppSettingsError",
+    "BuildError",
+    "BuildValidationError",
     "ConfigError",
+    "EpubcheckExecutionError",
     "InkspireError",
+    "PandocExecutionError",
+    "PandocNotFoundError",
     "ProjectConfigError",
     "ProjectExistsError",
     "ProjectSafetyError",
