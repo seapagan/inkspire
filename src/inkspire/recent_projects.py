@@ -18,8 +18,7 @@ def normalize_project_path(path: Path) -> Path:
 def _load_recent_projects() -> list[Path]:
     settings = get_app_settings()
     return [
-        normalize_project_path(Path(item))
-        for item in settings.recent_projects
+        normalize_project_path(Path(item)) for item in settings.recent_projects
     ]
 
 
