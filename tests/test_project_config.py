@@ -90,6 +90,16 @@ def test_project_config_rejects_invalid_values(tmp_path: Path) -> None:
             "build.output_dir",
         ),
         (
+            {
+                "build": {
+                    "output_dir": "/absolute/dist",
+                    "toc": True,
+                    "chapter_level": 1,
+                }
+            },
+            "build.output_dir must be a relative path",
+        ),
+        (
             {"build": {"output_dir": "dist", "toc": "yes", "chapter_level": 1}},
             "build.toc",
         ),

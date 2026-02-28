@@ -17,6 +17,13 @@ class ValidationSeverity(str, Enum):
     WARNING = "warning"
 
 
+class BuildFormat(str, Enum):
+    """Supported build output formats."""
+
+    EPUB = "epub"
+    PDF = "pdf"
+
+
 @dataclass
 class ChapterInfo:
     """Discovered chapter metadata for a flat-file manuscript."""
@@ -76,19 +83,26 @@ class ValidationResult:
 
 @dataclass(frozen=True)
 class BuildRequest:
-    """Future build request container."""
+    """Build request container."""
 
     project_root: Path
-    output_formats: tuple[str, ...]
+    output_formats: tuple[BuildFormat, ...]
 
 
 @dataclass(frozen=True)
 class BuildResult:
-    """Future build result container."""
+    """Structured build result."""
 
     success: bool
+    project_root: Path
+    validation_result: ValidationResult
+    requested_formats: tuple[BuildFormat, ...]
+    completed_formats: tuple[BuildFormat, ...] = ()
     output_files: tuple[Path, ...] = ()
     message: str = ""
+    warnings: tuple[str, ...] = ()
+    stdout: str = ""
+    stderr: str = ""
 
 
 @dataclass
@@ -102,6 +116,7 @@ class ManuscriptDiscovery:
 
 
 __all__ = [
+    "BuildFormat",
     "BuildRequest",
     "BuildResult",
     "ChapterInfo",
