@@ -6,10 +6,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from inkspire.errors import ProjectExistsError
+from inkspire.errors import ProjectExistsError, ProjectSafetyError
 from inkspire.project_config import load_project_config
 from inkspire.recent_projects import get_recent_projects, normalize_project_path
-from inkspire.scaffolding import create_project
+from inkspire.scaffolding import (
+    _template_path,
+    create_project,
+    ensure_safe_project_target,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -69,3 +73,22 @@ def test_create_project_registers_recent_project(tmp_path: Path) -> None:
     )
 
     assert get_recent_projects() == [normalize_project_path(project_root)]
+
+
+def test_ensure_safe_project_target_rejects_non_directory(
+    tmp_path: Path,
+) -> None:
+    """Scaffolding should reject targets that already exist as files."""
+    target = tmp_path / "not-a-directory"
+    target.write_text("content", encoding="utf-8")
+
+    with pytest.raises(ProjectSafetyError, match="not a directory"):
+        ensure_safe_project_target(target)
+
+
+def test_template_path_resolves_bundled_template() -> None:
+    """Internal template resolution should point at the bundled assets."""
+    template = _template_path("metadata.yml")
+
+    assert template.name == "metadata.yml"
+    assert template.exists()
