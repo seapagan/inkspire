@@ -1,0 +1,1 @@
+"""Future manuscript validation module."""
