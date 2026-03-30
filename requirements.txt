@@ -19,7 +19,7 @@ mdurl==0.1.2
     # via markdown-it-py
 platformdirs==4.9.2
     # via textual
-pygments==2.19.2
+pygments==2.20.0
     # via
     #   rich
     #   textual
