@@ -127,7 +127,7 @@ pygments==2.19.2
     #   textual
 pyjwt==2.11.0
     # via pygithub
-pymdown-extensions==10.21
+pymdown-extensions==10.21.3
     # via mkdocs-material
 pynacl==1.6.2
     # via pygithub
